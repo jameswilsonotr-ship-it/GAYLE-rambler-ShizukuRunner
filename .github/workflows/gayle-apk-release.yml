@@ -12,8 +12,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '11'
-      - name: Accept Android SDK Licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Accept Android SDK Licenses and Install Platform 32
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-32" "build-tools;30.0.3" > /dev/null
       - name: Build Debug APK
         run: |
           chmod +x ./gradlew
@@ -22,11 +24,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -n 1)
+          APK=$(find . -path "*/build/outputs/apk/*" -name "*.apk" ! -name "*-androidTest.apk" | head -n 1)
           echo "Found APK: $APK"
           test -n "$APK"
           cp "$APK" GAYLE-rambler-ShizukuRunner-latest.apk
-          gh release delete v1.0.0-gayle-baseline -y || true
-          gh release create v1.0.0-gayle-baseline GAYLE-rambler-ShizukuRunner-latest.apk \
-            --title "GAYLE ShizukuRunner Baseline APK" \
-            --notes "Direct raw APK auto-built by GAYLE Fleet CI (JDK 11)."
+          TAG="v1.0.0-gayle-baseline"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" GAYLE-rambler-ShizukuRunner-latest.apk --clobber
+          else
+            gh release create "$TAG" GAYLE-rambler-ShizukuRunner-latest.apk               --title "GAYLE ShizukuRunner Baseline APK"               --notes "Direct raw APK auto-built by GAYLE Fleet CI (JDK 11)."
+          fi
